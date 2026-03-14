@@ -1,5 +1,7 @@
 # Configure AWS clients
 import boto3
+from dotenv import load_dotenv
+load_dotenv()
 
 bedrock_client = boto3.client("bedrock")
 bedrock_runtime = boto3.client("bedrock-runtime")

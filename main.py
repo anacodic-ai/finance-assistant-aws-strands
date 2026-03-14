@@ -35,13 +35,16 @@ conversation_manager = SummarizingConversationManager(
 )
 
 # Continue with previous configurations
+_guardrail_id = get_guardrail_id()
+_guardrail_kwargs = (
+    {"guardrail_id": _guardrail_id, "guardrail_version": "DRAFT", "guardrail_trace": "enabled"}
+    if _guardrail_id else {}
+)
 bedrock_model = BedrockModel(
-    model_id="us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+    model_id="us.amazon.nova-lite-v1:0",
     region_name="us-east-1",
-    temperature=0.0,  # Deterministic responses for financial advice
-    guardrail_id=get_guardrail_id(),
-    guardrail_version="DRAFT",
-    guardrail_trace="enabled",
+    temperature=0.0,
+    **_guardrail_kwargs,
 )
 
 
@@ -86,6 +89,27 @@ if __name__ == "__main__":
         model=bedrock_model,
         system_prompt=ORCHESTRATOR_PROMPT,
         tools=[budget_agent_tool, financial_analysis_agent_tool],
+        conversation_manager=conversation_manager,
     )
 
-    response = orchestrator_agent("I make $6000/month and want to start investing $500/month. Help me create a budget and suggest an investment portfolio.")
+    print("\n" + "="*55)
+    print("💰  Multi-Agent Financial Advisor")
+    print("="*55)
+    print("Example questions you can ask:")
+    print("  • I make $6000/month, help me budget")
+    print("  • I spend $800/month on dining out, is that too much?")
+    print("  • Analyze Apple stock")
+    print("  • Create a moderate risk portfolio for $10,000")
+    print("  • Compare Tesla and Apple stocks over the last year")
+    print("\nType 'exit' or 'quit' to quit.")
+    print("="*55 + "\n")
+    while True:
+        user_input = input("You: ").strip()
+        if not user_input:
+            continue
+        if user_input.lower() in ("exit", "quit"):
+            print("Goodbye!")
+            break
+        print()
+        orchestrator_agent(user_input)
+        print()

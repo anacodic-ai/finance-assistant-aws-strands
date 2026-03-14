@@ -15,7 +15,7 @@ FINANCIAL_ANALYSIS_PROMPT = """You are a specialized financial analysis agent fo
 You do not provide specific investment advice but rather present analytical data to help users make informed decisions. Always include disclaimers about market risks and the importance of consulting financial advisors."""
 
 bedrock_model = BedrockModel(
-    model_id="us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+    model_id="us.amazon.nova-lite-v1:0",
     region_name="us-east-1",
     temperature=0.0,  # Deterministic responses for financial advice
 )

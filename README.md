@@ -1,71 +1,228 @@
-# Use agent strategies to streamline complex business tasks
+# Multi-Agent Financial Advisory System
+### Built with AWS Strands Agents + Amazon Bedrock
 
-The [workshop](https://catalog.us-east-1.prod.workshops.aws/workshops/57f577e3-9a24-45e2-9937-e48b2cdf6986/en-US) is a hands-on training program designed to empower developers and AI enthusiasts to build sophisticated, context-aware AI agents using cutting-edge technologies like [Amazon Bedrock](https://aws.amazon.com/bedrock), [Strands Agents](https://strandsagents.com/latest/), and [Amazon Bedrock AgentCore](https://aws.amazon.com/bedrock/agentcore/).
+A hands-on example of how to build multi-agent AI systems using the [Strands Agents SDK](https://strandsagents.com/latest/) and [Amazon Bedrock](https://aws.amazon.com/bedrock). The system mimics how a real financial advisory firm works — specialized agents collaborating under an orchestrator.
 
-![architecture](./images/architecture.png)
+---
 
-We're creating a **Multi-Agent Financial Advisory System** that combines specialized expertise areas through intelligent orchestration. The system mimics how professional financial advisory firms operate, with specialists collaborating under a coordinator to provide comprehensive guidance.
+## How It Works (End-to-End Flow)
 
-Our multi-agent system consists of three core components:
+```
+USER
+ │
+ │  "I make $6000/month and want to invest $500. Help me budget and pick stocks."
+ │
+ ▼
+┌─────────────────────────────────────────────────────┐
+│              ORCHESTRATOR AGENT                     │
+│                  (main.py)                          │
+│                                                     │
+│  1. Reads user query                                │
+│  2. Decides which agent(s) to call                  │
+│  3. Calls agents as tools                           │
+│  4. Synthesizes a combined response                 │
+└──────────────┬──────────────────┬───────────────────┘
+               │                  │
+     budget    │                  │  investment
+     question  │                  │  question
+               ▼                  ▼
+┌──────────────────────┐  ┌──────────────────────────┐
+│    BUDGET AGENT      │  │  FINANCIAL ANALYSIS AGENT │
+│   (budget_agent.py)  │  │ (financial_analysis_      │
+│                      │  │         agent.py)         │
+│  Tools:              │  │                           │
+│  • calculate_budget  │  │  Tools:                   │
+│  • create_chart      │  │  • get_stock_analysis     │
+│  • calculator        │  │  • create_portfolio       │
+│                      │  │  • compare_stocks         │
+└──────────┬───────────┘  └────────────┬──────────────┘
+           │                           │
+           ▼                           ▼
+┌─────────────────────────────────────────────────────┐
+│                AMAZON BEDROCK                       │
+│                                                     │
+│          Model: Amazon Nova Lite                    │
+│          (us.amazon.nova-lite-v1:0)                 │
+│                                                     │
+│   • Runs inference for all agents                   │
+│   • Decides when/which tools to call               │
+│   • Generates final natural language responses      │
+└─────────────────────────────────────────────────────┘
+```
 
-1. **Budget Agent (from [Lab 1](./lab1-develop_a_personal_budget_assistant_strands_agent.ipynb))**
+---
 
-    *Specializes in personal budgeting, spending analysis, and financial discipline*
+## Strands Framework — Core Concepts
 
-    | Tool | Description | Example Use Case |
-    |------|-------------|------------------|
-    | **calculate_budget_breakdown** | 50/30/20 budget calculations for any income level | "Create a budget for my $6000 monthly income" |
-    | **analyze_spending_pattern** | Spending pattern analysis with personalized recommendations | "Analyze my $800 dining expenses against $5000 income" |
-    | **calculator** | Financial calculations and mathematical operations | "Calculate 20% savings target for my budget" |
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    STRANDS AGENT ANATOMY                        │
+│                                                                 │
+│   Agent(                                                        │
+│     model      ──► BedrockModel  ──► Amazon Bedrock API        │
+│     system_prompt ──► Defines agent personality & rules        │
+│     tools      ──► Python functions the LLM can call           │
+│     conversation_manager ──► Manages context window            │
+│   )                                                             │
+│                                                                 │
+│   @tool                                                         │
+│   def my_tool(param: str) -> str:     ◄── Decorated functions  │
+│       """Docstring = tool description for the LLM"""           │
+│       return result                                             │
+└─────────────────────────────────────────────────────────────────┘
+```
 
-2. **Financial Analysis Agent (from [Lab 2](./lab2-build_multi_agent_workflows_with_strands.ipynb))**
+---
 
-    *Focuses on investment research, portfolio management, and market analysis*
+## Multi-Agent Pattern (Agent-as-Tool)
 
-    | Tool | Description | Example Use Case |
-    |------|-------------|------------------|
-    | **get_stock_analysis** | Real-time stock data and comprehensive analysis | "Analyze Apple stock performance and metrics" |
-    | **create_diversified_portfolio** | Risk-based portfolio recommendations with allocations | "Create a moderate risk portfolio for $10,000" |
-    | **compare_stock_performance** | Multi-stock performance comparison over time periods | "Compare Tesla, Apple, and Google over 6 months" |
+This project uses the **Agent-as-Tool** pattern — each specialist agent is wrapped as a `@tool` so the orchestrator can call it like any other function:
 
-3. **Orchestrator Agent (from [Lab 2](./lab2-build_multi_agent_workflows_with_strands.ipynb))**
+```
+                    ┌─────────────────┐
+                    │   @tool          │
+                    │ budget_agent_    │
+                    │    tool()        │   ◄── Budget Agent
+                    │                 │       wrapped as a tool
+                    └────────┬────────┘
+                             │
+┌────────────────────────────▼────────────────────────────────┐
+│                    ORCHESTRATOR AGENT                        │
+│                                                              │
+│   tools = [budget_agent_tool, financial_analysis_agent_tool] │
+│                                                              │
+│   LLM decides:                                               │
+│   • Which tool to call                                       │
+│   • What query to pass                                       │
+│   • How to combine the results                               │
+└────────────────────────────┬────────────────────────────────┘
+                             │
+                    ┌────────▼────────┐
+                    │   @tool          │
+                    │ financial_       │
+                    │ analysis_agent_  │   ◄── Financial Agent
+                    │    tool()        │       wrapped as a tool
+                    └─────────────────┘
+```
 
-    *Coordinates specialized agents and synthesizes comprehensive responses*
+---
 
-    | Capability | Description | Example Use Case |
-    |------------|-------------|------------------|
-    | **Agent Routing** | Intelligently determines which specialist(s) to consult | Routes budget questions to Budget Agent, investment queries to Financial Agent |
-    | **Multi-Agent Coordination** | Combines insights from multiple agents for complex queries | "Help me budget and invest" uses both agents together |
-    | **Response Synthesis** | Creates coherent responses from multiple agent outputs | Combines budget analysis with investment recommendations |
-    | **Context Management** | Maintains conversation flow across agent interactions | Remembers previous advice when making follow-up recommendations |
+## Conversation Memory Flow
 
-## Workshop Structure
+```
+Turn 1: "I make $5000/month"
+  └──► Stored in agent.messages
 
-| Lab | Focus | Duration | What You'll Learn |
-|-----|-------|----------|-------------------|
-| Prerequisites | Environment Setup | 5 minutes | AWS account setup, SageMaker Studio configuration |
-| [Lab 1](./lab1-develop_a_personal_budget_assistant_strands_agent.ipynb) | Personal Finance Assistant | 20 minutes | Build your first Strands agent, understand core concepts, create custom tools |
-| [Lab 2](./lab2-build_multi_agent_workflows_with_strands.ipynb)| Multi-Agent Workflows | 20 minutes | Implement multi-agent workflows |
-| [Lab 3](./lab3-deploy_agents_on_amazon_bedrock_agentcore.ipynb) | Production Deployment | 15 minutes | Deploy agents using Amazon Bedrock AgentCore, scaling and monitoring |
+Turn 2: "How much should I save?"
+  └──► Agent has context from Turn 1
+       └──► Answers: "Based on your $5000 income, save $1000 (20%)"
 
-**Total Duration:** 1 hour
+                ┌────────────────────────────────┐
+                │  SummarizingConversationManager │
+                │                                │
+                │  • Keeps last N messages        │
+                │  • Summarizes older messages    │
+                │  • Stays within token limits    │
+                └────────────────────────────────┘
+```
+
+---
+
+## Project Structure
+
+```
+finance-assistant-aws-strands/
+│
+├── main.py                    # Orchestrator agent — entry point
+├── budget_agent.py            # Budget specialist agent + tools
+├── financial_analysis_agent.py # Investment specialist agent + tools
+│
+├── utils/
+│   ├── guardrail.py           # Bedrock guardrail setup
+│   ├── message_formatter.py   # Pretty-print conversation history
+│   └── agentcore_utils.py     # AgentCore deployment helpers
+│
+├── lab1-...ipynb              # Step-by-step: build Budget Agent
+├── lab2-...ipynb              # Step-by-step: build multi-agent system
+├── lab3-...ipynb              # Step-by-step: deploy to AgentCore
+│
+├── .env.example               # Copy to .env and fill in credentials
+├── requirements.txt           # Python dependencies
+└── images/                    # Architecture diagrams
+```
+
+---
+
+## Setup
+
+```bash
+# 1. Clone and enter the project
+git clone https://github.com/anacodic-ai/learn.git
+cd learn
+
+# 2. Create virtual environment
+python3 -m venv .venv
+source .venv/bin/activate       # Mac/Linux
+# .venv\Scripts\activate        # Windows
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure credentials
+cp .env.example .env
+# Edit .env and add your AWS keys
+
+# 5. Run
+python main.py
+```
+
+---
 
 ## Prerequisites
 
-Participants should have:
+- Python 3.9+
+- AWS account with Amazon Bedrock access
+- IAM user with `AmazonBedrockFullAccess` (or `AmazonBedrockLimitedAccess` minimum)
+- AWS region: `us-east-1` (Nova Lite is available here)
 
-- AWS credentials configured for Amazon Bedrock access
-- Python 3.8+ installed on their development machine
-- AWS account with Amazon Bedrock access. In an AWS-conducted event, you will have a provisioned account
-- Enable [Model access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access-modify.html) for Anthropic Claude 3.7 Sonnet on Amazon Bedrock.
-- Jupyter Notebook or compatible IDE
+---
 
-## Sample Queries
+## Running the App
 
-- "I make $6000/month and want to start investing $500/month. Help me create a budget and suggest an investment portfolio."
-- "I spend too much on dining out ($800/month) and want to invest the savings. What should I do?"
-- "Compare Tesla and Apple stocks, and tell me if I can afford to invest $2000 with my $4000 monthly income."
+```bash
+python main.py
+```
 
-## Clean-up
+You'll see an interactive prompt:
 
-Each lab consists of cleanup steps at the end of Jupyter notebooks. By default, these cleanup steps are commented out. Please uncomment them and run them to clean up resources at the end of the workshop.
+```
+=======================================================
+💰  Multi-Agent Financial Advisor
+=======================================================
+Example questions you can ask:
+  • I make $6000/month, help me budget
+  • I spend $800/month on dining out, is that too much?
+  • Analyze Apple stock
+  • Create a moderate risk portfolio for $10,000
+  • Compare Tesla and Apple stocks over the last year
+
+Type 'exit' or 'quit' to quit.
+=======================================================
+
+You: I make $6000/month, help me budget
+...
+You: exit
+Goodbye!
+```
+
+The agent remembers context across turns — you can follow up without repeating yourself.
+
+---
+
+## Labs Overview
+
+| Lab | File | What You Build |
+|-----|------|----------------|
+| Lab 1 | `lab1-...ipynb` | Single Budget Agent — tools, guardrails, structured output |
+| Lab 2 | `lab2-...ipynb` | Multi-agent orchestration — agent-as-tool pattern |
+| Lab 3 | `lab3-...ipynb` | Deploy to Amazon Bedrock AgentCore (production) |

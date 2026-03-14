@@ -1,0 +1,9 @@
+finance-assistant
+
+✨ ledger             (classic accounting term, modern feel)
+✨ vault              (secure, finance-focused)
+✨ tally              (count/calculate)
+✨ mint               (money + freshness)
+🎯 RECOMMENDED: ledger or vault
+Ledger = professional + historical, Vault = secure + modern
+
